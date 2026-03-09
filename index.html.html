@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JÖRO SPACE — Rapport Trafic Web</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #1a2332;
+  --bg-card: #1f2b3d;
+  --bg-card-hover: #243245;
+  --accent: #6dcdb8;
+  --accent-dim: rgba(109, 205, 184, 0.15);
+  --accent-glow: rgba(109, 205, 184, 0.3);
+  --text: #e8ecf1;
+  --text-dim: #8a9bb5;
+  --red: #e8716d;
+  --red-dim: rgba(232, 113, 109, 0.15);
+  --orange: #f0a56c;
+  --orange-dim: rgba(240, 165, 108, 0.15);
+  --blue: #6ca8f0;
+  --blue-dim: rgba(108, 168, 240, 0.15);
+  --radius: 16px;
+  --radius-sm: 10px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Noise overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 9999;
+}
+
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 40px 24px 80px;
+}
+
+/* Header */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 56px;
+  animation: fadeSlideDown 0.8s ease-out;
+}
+
+.logo {
+  font-family: 'Space Mono', monospace;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo-dot {
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.header-meta {
+  text-align: right;
+}
+
+.header-meta h1 {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.header-meta p {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+
+.period-badge {
+  display: inline-block;
+  background: var(--accent-dim);
+  color: var(--accent);
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 8px;
+}
+
+/* Navigation tabs */
+.nav-tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--bg-card);
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 40px;
+  animation: fadeSlideDown 0.8s ease-out 0.1s both;
+  overflow-x: auto;
+}
+
+.nav-tab {
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+  border: none;
+  background: none;
+  font-family: inherit;
+}
+
+.nav-tab:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+.nav-tab.active { color: var(--bg); background: var(--accent); font-weight: 600; }
+
+/* Sections */
+.section { display: none; animation: fadeIn 0.5s ease; }
+.section.active { display: block; }
+
+/* KPI Grid */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 40px;
+}
+
+.kpi-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 28px 24px;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  cursor: default;
+  border: 1px solid transparent;
+}
+
+.kpi-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+  border-color: rgba(109, 205, 184, 0.15);
+}
+
+.kpi-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.kpi-card:hover::before { opacity: 1; }
+
+.kpi-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--text-dim);
+  margin-bottom: 12px;
+}
+
+.kpi-value {
+  font-family: 'Space Mono', monospace;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.kpi-change {
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 6px;
+}
+
+.kpi-change.positive { color: var(--accent); background: var(--accent-dim); }
+.kpi-change.negative { color: var(--red); background: var(--red-dim); }
+.kpi-change.neutral { color: var(--orange); background: var(--orange-dim); }
+
+/* Conclusion Flash */
+.flash-box {
+  background: linear-gradient(135deg, var(--bg-card) 0%, rgba(109,205,184,0.08) 100%);
+  border-left: 4px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: 28px 32px;
+  margin-bottom: 40px;
+  animation: fadeSlideUp 0.6s ease-out 0.3s both;
+}
+
+.flash-box h3 {
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--accent);
+  margin-bottom: 14px;
+}
+
+.flash-box p {
+  color: var(--text);
+  line-height: 1.7;
+  font-size: 15px;
+}
+
+.flash-box p + p { margin-top: 10px; }
+
+/* Faits marquants */
+.facts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 40px;
+}
+
+.fact-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 24px;
+  border-left: 4px solid;
+  transition: transform 0.3s ease;
+}
+
+.fact-card:hover { transform: translateY(-3px); }
+.fact-card.entry { border-color: var(--accent); }
+.fact-card.conversion { border-color: var(--blue); }
+.fact-card.retention { border-color: var(--orange); }
+
+.fact-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+  margin-bottom: 14px;
+  color: #fff;
+}
+
+.fact-card.entry .fact-badge { background: var(--accent); }
+.fact-card.conversion .fact-badge { background: var(--blue); }
+.fact-card.retention .fact-badge { background: var(--orange); }
+
+.fact-card h4 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.fact-card p {
+  font-size: 13px;
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+
+/* Charts area */
+.chart-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 40px;
+}
+
+.chart-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 28px;
+}
+
+.chart-card.full { grid-column: 1 / -1; }
+
+.chart-title {
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--text-dim);
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chart-title::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+canvas { max-height: 300px; }
+
+/* Source table */
+.source-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.source-table th {
+  text-align: left;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--text-dim);
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+
+.source-table td {
+  padding: 14px 16px;
+  font-size: 14px;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+  transition: background 0.2s;
+}
+
+.source-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+.source-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 1s ease-out;
+}
+
+.source-pct {
+  font-family: 'Space Mono', monospace;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+/* Page performance table */
+.page-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.page-table th {
+  text-align: left;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--text-dim);
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+
+.page-table td {
+  padding: 12px 16px;
+  font-size: 13px;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+}
+
+.page-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+.page-name {
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.bounce-pill {
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.bounce-low { background: var(--accent-dim); color: var(--accent); }
+.bounce-mid { background: var(--orange-dim); color: var(--orange); }
+.bounce-high { background: var(--red-dim); color: var(--red); }
+
+/* Conversion cards */
+.conv-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.conv-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 24px;
+  text-align: center;
+  border-top: 3px solid;
+  transition: transform 0.3s;
+}
+
+.conv-card:hover { transform: translateY(-3px); }
+.conv-card:nth-child(1) { border-color: var(--accent); }
+.conv-card:nth-child(2) { border-color: var(--blue); }
+.conv-card:nth-child(3) { border-color: var(--orange); }
+
+.conv-card .kpi-value { font-size: 32px; }
+.conv-card .kpi-label { margin-top: 8px; margin-bottom: 0; }
+
+/* Insight box */
+.insight-box {
+  background: linear-gradient(135deg, rgba(108,168,240,0.08) 0%, var(--bg-card) 100%);
+  border-left: 4px solid var(--blue);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: 24px 28px;
+  margin-top: 24px;
+}
+
+.insight-box h4 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--blue);
+  margin-bottom: 10px;
+}
+
+.insight-box p {
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.7;
+}
+
+/* Audience section */
+.audience-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 40px;
+}
+
+.device-split {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.device-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.device-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+}
+
+.device-icon.desktop { background: var(--accent-dim); }
+.device-icon.mobile { background: var(--blue-dim); }
+
+.device-bar-track {
+  flex: 1;
+  height: 8px;
+  background: rgba(255,255,255,0.06);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.device-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 1.2s ease-out;
+}
+
+.device-bar-fill.desktop { background: var(--accent); }
+.device-bar-fill.mobile { background: var(--blue); }
+
+.device-pct {
+  font-family: 'Space Mono', monospace;
+  font-weight: 700;
+  font-size: 15px;
+  min-width: 60px;
+  text-align: right;
+}
+
+.country-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.country-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: rgba(255,255,255,0.02);
+  border-radius: var(--radius-sm);
+  transition: background 0.2s;
+}
+
+.country-item:hover { background: rgba(255,255,255,0.05); }
+
+.country-flag {
+  font-size: 22px;
+  width: 32px;
+  text-align: center;
+}
+
+.country-name {
+  flex: 1;
+  font-size: 14px;
+}
+
+/* Recommendations */
+.reco-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.reco-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 24px 28px;
+  border-left: 4px solid;
+  transition: transform 0.3s, box-shadow 0.3s;
+  cursor: default;
+}
+
+.reco-card:hover {
+  transform: translateX(6px);
+  box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+}
+
+.reco-card.priority-high { border-color: var(--red); }
+.reco-card.priority-med { border-color: var(--orange); }
+.reco-card.priority-low { border-color: var(--accent); }
+
+.reco-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.reco-priority {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.reco-card.priority-high .reco-priority { background: var(--red-dim); color: var(--red); }
+.reco-card.priority-med .reco-priority { background: var(--orange-dim); color: var(--orange); }
+.reco-card.priority-low .reco-priority { background: var(--accent-dim); color: var(--accent); }
+
+.reco-card h4 { font-size: 16px; font-weight: 600; }
+.reco-card p { font-size: 14px; color: var(--text-dim); line-height: 1.7; margin-top: 6px; }
+
+/* Tech badges */
+.tech-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.tech-badge {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 13px;
+  color: var(--text-dim);
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.tech-badge:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Animations */
+@keyframes fadeSlideDown {
+  from { opacity: 0; transform: translateY(-20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 var(--accent-glow); }
+  50% { box-shadow: 0 0 0 8px transparent; }
+}
+
+@keyframes countUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.kpi-card { animation: fadeSlideUp 0.6s ease-out both; }
+.kpi-card:nth-child(1) { animation-delay: 0.1s; }
+.kpi-card:nth-child(2) { animation-delay: 0.2s; }
+.kpi-card:nth-child(3) { animation-delay: 0.3s; }
+.kpi-card:nth-child(4) { animation-delay: 0.4s; }
+
+/* Footer */
+.footer {
+  text-align: center;
+  padding: 40px 0 0;
+  color: var(--text-dim);
+  font-size: 12px;
+  border-top: 1px solid rgba(255,255,255,0.04);
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .kpi-grid, .facts-grid, .conv-grid { grid-template-columns: repeat(2, 1fr); }
+  .chart-row, .audience-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 600px) {
+  .kpi-grid, .facts-grid, .conv-grid { grid-template-columns: 1fr; }
+  .header { flex-direction: column; gap: 16px; }
+  .header-meta { text-align: left; }
+  .nav-tabs { gap: 2px; }
+  .nav-tab { padding: 8px 14px; font-size: 12px; }
+  .kpi-value { font-size: 28px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header class="header">
+    <div class="logo">JÖRO SPACE <span class="logo-dot"></span></div>
+    <div class="header-meta">
+      <h1>Rapport Trafic Web</h1>
+      <p>Source : Google Analytics 4</p>
+      <span class="period-badge">27 Janvier — 25 Février 2026</span>
+    </div>
+  </header>
+
+  <!-- Navigation -->
+  <nav class="nav-tabs" id="nav">
+    <button class="nav-tab active" data-tab="overview">Vue d'Ensemble</button>
+    <button class="nav-tab" data-tab="sources">Sources de Trafic</button>
+    <button class="nav-tab" data-tab="conversions">Conversions</button>
+    <button class="nav-tab" data-tab="audience">Audience</button>
+    <button class="nav-tab" data-tab="recos">Recommandations</button>
+  </nav>
+
+  <!-- SECTION: Vue d'Ensemble -->
+  <section class="section active" id="overview">
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Utilisateurs actifs</div>
+        <div class="kpi-value" data-count="468">0</div>
+        <span class="kpi-change positive">&#9650; +4,9%</span>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Nouveaux utilisateurs</div>
+        <div class="kpi-value" data-count="462">0</div>
+        <span class="kpi-change positive">&#9650; +99% du trafic</span>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Taux d'engagement</div>
+        <div class="kpi-value">51%</div>
+        <span class="kpi-change positive">&#9650; +108,4%</span>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Clics CTA</div>
+        <div class="kpi-value" data-count="193">0</div>
+        <span class="kpi-change neutral">cta_visit_click</span>
+      </div>
+    </div>
+
+    <div class="kpi-grid" style="margin-bottom: 40px;">
+      <div class="kpi-card">
+        <div class="kpi-label">Pages / Utilisateur</div>
+        <div class="kpi-value">1,1</div>
+        <span class="kpi-change negative">&#9660; -1,5%</span>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Temps d'engagement</div>
+        <div class="kpi-value">00:07</div>
+        <span class="kpi-change negative">&#9660; -15,8%</span>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Pages vues</div>
+        <div class="kpi-value" data-count="525">0</div>
+        <span class="kpi-change positive">&#9650; +23,9% events</span>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Nouveaux profils</div>
+        <div class="kpi-value">100%</div>
+        <span class="kpi-change neutral">&#9679; +-0,2%</span>
+      </div>
+    </div>
+
+    <div class="flash-box">
+      <h3>Conclusion Flash</h3>
+      <p>Le site connaît une <strong>forte accélération de l'engagement</strong> et de l'intention de conversion en fin de mois (pic du 21-23 février).</p>
+      <p>Le trafic est très « neuf » (99% de nouveaux profils), mais la forte part de trafic Direct suggère une <strong>marque déjà identifiée</strong> par ses prospects.</p>
+    </div>
+
+    <div class="facts-grid">
+      <div class="fact-card entry">
+        <div class="fact-badge">E</div>
+        <h4>Top Entrée</h4>
+        <p>La Home concentre 15% des sessions avec un taux de rebond descendu à 8,3% en fin de période.</p>
+      </div>
+      <div class="fact-card conversion">
+        <div class="fact-badge">C</div>
+        <h4>Top Conversion</h4>
+        <p>La page /reservation-joro/ est la 2ème page la plus visitée (41 sessions).</p>
+      </div>
+      <div class="fact-card retention">
+        <div class="fact-badge">R</div>
+        <h4>Top Rétention</h4>
+        <p>La page /bureaux-operes-avec-services/ affiche 0% de rebond sur la dernière semaine.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION: Sources -->
+  <section class="section" id="sources">
+    <div class="chart-row">
+      <div class="chart-card">
+        <div class="chart-title">Répartition par canal</div>
+        <canvas id="sourcesPie"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Détail des sources</div>
+        <table class="source-table">
+          <thead>
+            <tr><th>Source</th><th>Sessions</th><th>%</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Direct</td><td style="font-family:'Space Mono';font-weight:700">354</td><td class="source-pct">72,0%</td><td><div class="source-bar" style="width:0" data-width="100%"></div></td></tr>
+            <tr><td>Google (SEO)</td><td style="font-family:'Space Mono';font-weight:700">59</td><td class="source-pct">12,0%</td><td><div class="source-bar" style="width:0" data-width="16.7%"></div></td></tr>
+            <tr><td>Emailing</td><td style="font-family:'Space Mono';font-weight:700">47</td><td class="source-pct">9,6%</td><td><div class="source-bar" style="width:0" data-width="13.3%"></div></td></tr>
+            <tr><td>Facebook</td><td style="font-family:'Space Mono';font-weight:700">20</td><td class="source-pct">4,1%</td><td><div class="source-bar" style="width:0" data-width="5.6%"></div></td></tr>
+            <tr><td>m.facebook.com</td><td style="font-family:'Space Mono';font-weight:700">6</td><td class="source-pct">1,2%</td><td><div class="source-bar" style="width:0" data-width="1.7%"></div></td></tr>
+            <tr><td>LinkedIn</td><td style="font-family:'Space Mono';font-weight:700">2</td><td class="source-pct">0,4%</td><td><div class="source-bar" style="width:0" data-width="0.6%"></div></td></tr>
+            <tr><td>Autres</td><td style="font-family:'Space Mono';font-weight:700">3</td><td class="source-pct">0,6%</td><td><div class="source-bar" style="width:0" data-width="0.8%"></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="flash-box">
+      <h3>Analyse de l'Acquisition</h3>
+      <p><strong>70,9% du trafic est Direct</strong> — 349 sessions directes, ce qui traduit une notoriété de marque déjà bien établie auprès des prospects ciblés.</p>
+      <p>57 sessions organiques avec un pic notable le 23 février. 47 sessions via HubSpot (emailing).</p>
+    </div>
+  </section>
+
+  <!-- SECTION: Conversions -->
+  <section class="section" id="conversions">
+    <div class="conv-grid">
+      <div class="conv-card">
+        <div class="kpi-value" data-count="399">0</div>
+        <div class="kpi-label">Événements de conversion</div>
+        <p style="color:var(--text-dim);font-size:12px;margin-top:4px">Total sur la période</p>
+      </div>
+      <div class="conv-card">
+        <div class="kpi-value" data-count="171">0</div>
+        <div class="kpi-label">Clics CTA (cta_visit_click)</div>
+        <p style="color:var(--text-dim);font-size:12px;margin-top:4px">42,6% des conversions</p>
+      </div>
+      <div class="conv-card">
+        <div class="kpi-value" data-count="118">0</div>
+        <div class="kpi-label">Clics dernière semaine</div>
+        <p style="color:var(--text-dim);font-size:12px;margin-top:4px">19-25 fév. : accélération</p>
+      </div>
+    </div>
+
+    <div class="chart-row">
+      <div class="chart-card full">
+        <div class="chart-title">Performance des Pages</div>
+        <table class="page-table">
+          <thead>
+            <tr><th>Page</th><th>Vues</th><th>% Vues</th><th>Rebond</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><span class="page-name">/</span></td><td>134</td><td>25,5%</td><td><span class="bounce-pill bounce-mid">30,3%</span></td></tr>
+            <tr><td><span class="page-name">/reservation-joro/</span></td><td>73</td><td>13,9%</td><td><span class="bounce-pill bounce-mid">26,8%</span></td></tr>
+            <tr><td><span class="page-name">/bureaux-operes-avec-services/</span></td><td>27</td><td>5,1%</td><td><span class="bounce-pill bounce-high">45,5%</span></td></tr>
+            <tr><td><span class="page-name">/la-joro-house-pigalle/</span></td><td>13</td><td>2,5%</td><td><span class="bounce-pill bounce-mid">33,3%</span></td></tr>
+            <tr><td><span class="page-name">/nos-appartements-joro-living/</span></td><td>12</td><td>2,3%</td><td><span class="bounce-pill bounce-low">22,2%</span></td></tr>
+            <tr><td><span class="page-name">/nos-espaces-de-bureaux-joro-off...</span></td><td>12</td><td>2,3%</td><td><span class="bounce-pill" style="opacity:0.4">—</span></td></tr>
+            <tr><td><span class="page-name">/demande-de-devis-joro-meeting/</span></td><td>11</td><td>2,1%</td><td><span class="bounce-pill bounce-mid">33,3%</span></td></tr>
+            <tr><td><span class="page-name">/haussmann-scribe-joro/</span></td><td>11</td><td>2,1%</td><td><span class="bounce-pill bounce-low">25,0%</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="insight-box">
+      <h4>Insight clé</h4>
+      <p>Avec 171 clics CTA pour seulement 73 vues sur /reservation-joro/, l'intention de conversion est forte en amont. Vérifier si tous les CTA redirigent bien vers la page de réservation.</p>
+    </div>
+  </section>
+
+  <!-- SECTION: Audience -->
+  <section class="section" id="audience">
+    <div class="audience-grid">
+      <div class="chart-card">
+        <div class="chart-title">Répartition Devices</div>
+        <div class="device-split">
+          <div class="device-item">
+            <div class="device-icon desktop">&#128187;</div>
+            <div style="flex:1">
+              <div style="font-size:13px;margin-bottom:6px">Desktop</div>
+              <div class="device-bar-track"><div class="device-bar-fill desktop" style="width:0" data-width="83.6%"></div></div>
+            </div>
+            <div class="device-pct">83,6%</div>
+          </div>
+          <div class="device-item">
+            <div class="device-icon mobile">&#128241;</div>
+            <div style="flex:1">
+              <div style="font-size:13px;margin-bottom:6px">Mobile</div>
+              <div class="device-bar-track"><div class="device-bar-fill mobile" style="width:0" data-width="16.4%"></div></div>
+            </div>
+            <div class="device-pct">16,4%</div>
+          </div>
+        </div>
+
+        <div style="margin-top: 32px;">
+          <div class="chart-title">Navigateurs & Systèmes</div>
+          <div class="tech-row">
+            <span class="tech-badge">Chrome</span>
+            <span class="tech-badge">Firefox</span>
+            <span class="tech-badge">Safari</span>
+          </div>
+          <div class="tech-row" style="margin-top:10px">
+            <span class="tech-badge">Windows</span>
+            <span class="tech-badge">Linux</span>
+            <span class="tech-badge">macOS</span>
+            <span class="tech-badge">iOS</span>
+            <span class="tech-badge">Android</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title">Top Pays</div>
+        <div class="country-list">
+          <div class="country-item"><span class="country-flag">&#127482;&#127480;</span><span class="country-name">États-Unis</span></div>
+          <div class="country-item"><span class="country-flag">&#127464;&#127475;</span><span class="country-name">Chine</span></div>
+          <div class="country-item"><span class="country-flag">&#127464;&#127462;</span><span class="country-name">Canada</span></div>
+          <div class="country-item"><span class="country-flag">&#127474;&#127462;</span><span class="country-name">Maroc</span></div>
+          <div class="country-item"><span class="country-flag">&#127462;&#127482;</span><span class="country-name">Australie</span></div>
+          <div class="country-item"><span class="country-flag">&#127480;&#127468;</span><span class="country-name">Singapour</span></div>
+        </div>
+
+        <div style="margin-top:28px;">
+          <canvas id="devicePie" style="max-height:200px"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION: Recommandations -->
+  <section class="section" id="recos">
+    <div class="reco-list">
+      <div class="reco-card priority-high">
+        <div class="reco-header">
+          <span class="reco-priority">Priorité haute</span>
+          <h4>Corriger le tracking (not set)</h4>
+        </div>
+        <p>Les sessions « not set » présentent un taux de rebond de 100%. Identifier l'origine de ces sessions pour réduire le gaspillage de trafic et améliorer la fiabilité des données.</p>
+      </div>
+      <div class="reco-card priority-high">
+        <div class="reco-header">
+          <span class="reco-priority">Priorité haute</span>
+          <h4>Optimiser le tunnel de conversion</h4>
+        </div>
+        <p>Avec 171 clics CTA pour 73 vues sur /reservation-joro/, vérifier que tous les CTA renvoient vers la page de réservation et identifier les éventuels points de fuite dans le parcours.</p>
+      </div>
+      <div class="reco-card priority-med">
+        <div class="reco-header">
+          <span class="reco-priority">Priorité moyenne</span>
+          <h4>Capitaliser sur le pic de fin de mois</h4>
+        </div>
+        <p>L'accélération des conversions entre le 20 et le 24 février (record de clics CTA le 22 fév.) suggère l'impact positif d'une campagne ou d'une saisonnalité. Corréler avec vos actions marketing pour reproduire l'effet.</p>
+      </div>
+      <div class="reco-card priority-low">
+        <div class="reco-header">
+          <span class="reco-priority">Opportunité</span>
+          <h4>Valoriser les pages performantes</h4>
+        </div>
+        <p>Les pages « Bureaux Opérés » et « Jöro House Pigalle » affichent des taux de rebond nuls ou très faibles en fin de mois. Mettre en avant ces pages dans les campagnes.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    joro-space.fr &middot; Confidentiel — Usage interne
+  </footer>
+</div>
+
+<script>
+// Tab navigation
+document.querySelectorAll('.nav-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    tab.classList.add('active');
+    const section = document.getElementById(tab.dataset.tab);
+    section.classList.add('active');
+    
+    // Trigger animations when section becomes visible
+    if (tab.dataset.tab === 'sources') initSourceCharts();
+    if (tab.dataset.tab === 'audience') initAudienceCharts();
+    animateBars();
+    animateCounters();
+  });
+});
+
+// Count-up animation
+function animateCounters() {
+  document.querySelectorAll('.section.active [data-count]').forEach(el => {
+    const target = parseInt(el.dataset.count);
+    const duration = 1200;
+    const start = performance.now();
+    const animate = (now) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      el.textContent = Math.round(eased * target);
+      if (progress < 1) requestAnimationFrame(animate);
+    };
+    requestAnimationFrame(animate);
+  });
+}
+
+// Animate bars
+function animateBars() {
+  setTimeout(() => {
+    document.querySelectorAll('.section.active [data-width]').forEach(bar => {
+      bar.style.width = bar.dataset.width;
+    });
+  }, 200);
+}
+
+// Chart.js defaults
+Chart.defaults.color = '#8a9bb5';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+Chart.defaults.plugins.legend.labels.usePointStyle = true;
+Chart.defaults.plugins.legend.labels.pointStyle = 'circle';
+Chart.defaults.plugins.legend.labels.padding = 16;
+
+let sourcesChartInit = false;
+function initSourceCharts() {
+  if (sourcesChartInit) return;
+  sourcesChartInit = true;
+
+  new Chart(document.getElementById('sourcesPie'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Direct', 'Google (SEO)', 'Emailing', 'Facebook', 'm.facebook.com', 'LinkedIn', 'Autres'],
+      datasets: [{
+        data: [354, 59, 47, 20, 6, 2, 3],
+        backgroundColor: [
+          '#6dcdb8', '#6ca8f0', '#f0a56c', '#e8716d', '#b87de8', '#7de8b8', '#8a9bb5'
+        ],
+        borderWidth: 0,
+        hoverOffset: 8,
+        borderRadius: 4
+      }]
+    },
+    options: {
+      cutout: '65%',
+      responsive: true,
+      maintainAspectRatio: true,
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { size: 12 } } },
+        tooltip: {
+          backgroundColor: '#1f2b3d',
+          titleFont: { size: 13 },
+          bodyFont: { size: 12 },
+          padding: 12,
+          cornerRadius: 8,
+          callbacks: {
+            label: (ctx) => ` ${ctx.label}: ${ctx.raw} sessions (${(ctx.raw/491*100).toFixed(1)}%)`
+          }
+        }
+      },
+      animation: { animateRotate: true, duration: 1200, easing: 'easeOutQuart' }
+    }
+  });
+}
+
+let audienceChartInit = false;
+function initAudienceCharts() {
+  if (audienceChartInit) return;
+  audienceChartInit = true;
+
+  new Chart(document.getElementById('devicePie'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Desktop', 'Mobile'],
+      datasets: [{
+        data: [83.6, 16.4],
+        backgroundColor: ['#6dcdb8', '#6ca8f0'],
+        borderWidth: 0,
+        hoverOffset: 6,
+        borderRadius: 4
+      }]
+    },
+    options: {
+      cutout: '60%',
+      responsive: true,
+      maintainAspectRatio: true,
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { size: 12 } } },
+        tooltip: {
+          backgroundColor: '#1f2b3d',
+          padding: 12,
+          cornerRadius: 8,
+          callbacks: { label: (ctx) => ` ${ctx.label}: ${ctx.raw}%` }
+        }
+      },
+      animation: { animateRotate: true, duration: 1000 }
+    }
+  });
+}
+
+// Init on load
+animateCounters();
+animateBars();
+</script>
+</body>
+</html>
